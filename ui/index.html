@@ -1,0 +1,602 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { --pvw: #1E9E4A; --pgm: #D7332D; }
+      html, body { height: 100%; overflow: hidden; }
+      main { height: 100%; display: flex; flex-direction: column; padding: 14px 28px 16px; gap: 12px; box-sizing: border-box; }
+      header { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+      h1 { margin: 0; font-size: 24px; font-weight: 700; white-space: nowrap; }
+      .grow { flex: 1; }
+      .note { margin: 0; color: var(--rcs-muted); font-size: 14px; }
+      .cap { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: var(--rcs-muted); }
+      .pcs { display: flex; gap: 6px; }
+      .pcs button { height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text);
+        font: 600 15px var(--rcs-font); cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+      .pcs button[aria-pressed=true] { border-color: var(--rcs-accent); color: var(--rcs-accent); }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rcs-muted); flex: none; }
+      .dot.up { background: var(--rcs-ok); } .dot.down { background: var(--rcs-error); }
+      .pill { height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text);
+        display: flex; align-items: center; gap: 8px; font: 700 15px var(--rcs-font); white-space: nowrap; cursor: pointer; }
+      .pill .t { font: 600 14px var(--rcs-mono); color: var(--rcs-muted); }
+      .pill.live { border-color: var(--pgm); background: color-mix(in srgb, var(--pgm) 22%, var(--rcs-surface)); }
+      .pill.live .t { color: var(--rcs-text); }
+      .pill.warn { border-color: var(--rcs-warn); background: color-mix(in srgb, var(--rcs-warn) 18%, var(--rcs-surface)); }
+      .pill.on { border-color: var(--rcs-accent); color: var(--rcs-accent); }
+      .pill:disabled { cursor: default; }
+      .warnpill { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--rcs-warn); color: var(--rcs-warn); background: color-mix(in srgb, var(--rcs-warn) 12%, transparent);
+        font: 700 14px var(--rcs-font); cursor: pointer; white-space: nowrap; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+      .act { height: 52px; min-width: 120px; border-radius: 12px; border: 1px solid var(--rcs-border); font: 800 20px var(--rcs-font); letter-spacing: 0.06em; cursor: pointer;
+        background: var(--rcs-surface); color: var(--rcs-text); }
+      .act.take { background: #F5A524; color: #16181C; border-color: transparent; }
+      .act:disabled { opacity: 0.35; cursor: default; }
+      .viewonly { font: 800 12px var(--rcs-font); letter-spacing: 0.1em; color: var(--rcs-muted); border: 1px dashed var(--rcs-border); border-radius: 8px; padding: 6px 10px; white-space: nowrap; }
+      .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+      .empty p { margin: 0; color: var(--rcs-muted); font-size: 17px; max-width: 760px; line-height: 1.5; }
+      section { flex: 1; min-height: 0; }
+
+      /* Scenes: program (and preview in Studio Mode) large on the left, the scene tiles beside them. A taller
+         screen puts the monitors on top and more rows of scenes under them. */
+      #view-scenes { display: flex; gap: 18px; }
+      #view-scenes.tall { flex-direction: column; }
+      .mons { display: flex; gap: 14px; flex: none; }
+      #view-scenes.tall .mons { justify-content: center; }
+      .mon { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+      .mon .k { font: 800 12px var(--rcs-font); letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .mon .k .nm { color: var(--rcs-text); margin-left: 8px; letter-spacing: 0.02em; font-size: 14px; }
+      .mon.pvw .k { color: var(--pvw); } .mon.pgm .k { color: var(--pgm); }
+      .mon .pic { border: 3px solid var(--c, var(--rcs-border)); border-radius: 8px; }
+      .mon.pvw .pic { --c: var(--pvw); } .mon.pgm .pic { --c: var(--pgm); }
+      .pic { background: #0B0C0F center / cover no-repeat; aspect-ratio: 16 / 9; box-sizing: border-box; position: relative; overflow: hidden; }
+      .pic .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6B7280; font: 600 14px var(--rcs-font); text-align: center; padding: 6px; }
+      .side { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+      .bar { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+      .pager { display: flex; align-items: center; gap: 10px; font: 13px var(--rcs-mono); color: var(--rcs-muted); }
+      .pager button { min-width: 64px; height: 36px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); font: 600 16px var(--rcs-font); cursor: pointer; }
+      .pager button:disabled { opacity: 0.35; }
+      .tiles { flex: 1; min-height: 0; display: grid; gap: 10px; align-content: start; }
+      .tile { border-radius: 10px; border: 2px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); cursor: pointer; padding: 0; overflow: hidden;
+        display: flex; flex-direction: column; text-align: left; font: inherit; min-width: 0; }
+      .tile .pic { width: 100%; border-radius: 0; }
+      .tile .lb { display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 30px; flex: none; }
+      .tile .t { font: 700 15px var(--rcs-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+      .tile .tag { font: 800 10px var(--rcs-font); letter-spacing: 0.1em; }
+      .tile.pvw { border-color: var(--pvw); } .tile.pvw .tag { color: var(--pvw); } .tile.pvw .lb { background: color-mix(in srgb, var(--pvw) 22%, transparent); }
+      .tile.pgm { border-color: var(--pgm); } .tile.pgm .tag { color: var(--pgm); } .tile.pgm .lb { background: color-mix(in srgb, var(--pgm) 26%, transparent); }
+      .tile.armed { border-color: #F5A524; } .tile.armed .tag { color: #F5A524; }
+
+      /* Audio: a strip per input, meter, fader level and mute. */
+      #view-audio { display: flex; flex-direction: column; gap: 8px; }
+      .strips { flex: 1; min-height: 0; display: flex; gap: 10px; }
+      .strip { width: 132px; flex: none; border: 1px solid var(--rcs-border); border-radius: 12px; background: var(--rcs-surface); padding: 10px; box-sizing: border-box;
+        display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+      .strip .nm { font: 700 14px var(--rcs-font); line-height: 1.2; height: 34px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+      .strip .key { font: 800 10px var(--rcs-font); letter-spacing: 0.1em; color: var(--rcs-accent); height: 12px; }
+      .meter { flex: 1; min-height: 40px; display: flex; gap: 4px; justify-content: center; position: relative; }
+      .meter .ch { width: 16px; background: var(--rcs-bg); border-radius: 3px; position: relative; overflow: hidden; }
+      .meter .ch i { position: absolute; left: 0; right: 0; bottom: 0; height: 0;
+        background: linear-gradient(to top, #2FB35A 0%, #2FB35A 67%, #E3B341 67%, #E3B341 90%, #E5484D 90%); background-size: 100% var(--full, 200px); background-position: bottom; }
+      .meter .scale { position: absolute; right: 2px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: space-between; font: 10px var(--rcs-mono); color: var(--rcs-muted); }
+      .strip .db { font: 13px var(--rcs-mono); color: var(--rcs-muted); text-align: center; }
+      .mute { height: 56px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-bg); color: var(--rcs-text); font: 800 15px var(--rcs-font); letter-spacing: 0.06em; cursor: pointer; flex: none; }
+      .mute.on { background: var(--pgm); border-color: var(--pgm); color: #fff; }
+      .strip.muted .meter .ch i { filter: grayscale(1) brightness(0.6); }
+
+      /* Status: the outputs and the computer's health. */
+      #view-status { display: grid; grid-template-columns: 300px 1fr 300px 300px; gap: 14px; }
+      .card { border: 1px solid var(--rcs-border); border-radius: 14px; background: var(--rcs-surface); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; box-sizing: border-box; }
+      .stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+      .big { font: 800 22px var(--rcs-font); display: flex; align-items: center; gap: 10px; }
+      .big .t { font: 700 20px var(--rcs-mono); }
+      .big.live { color: var(--pgm); }
+      dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 14px; }
+      dt { color: var(--rcs-muted); white-space: nowrap; }
+      dd { margin: 0; font-family: var(--rcs-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      canvas.chart { flex: 1; min-height: 60px; width: 100%; display: block; }
+      .legend { display: flex; gap: 14px; font-size: 12px; color: var(--rcs-muted); }
+      .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+      .warns { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+      .warns li { color: var(--rcs-warn); font-size: 14px; line-height: 1.35; }
+      .warns li::before { content: '⚠ '; }
+      .good { color: var(--rcs-ok); } .bad { color: var(--rcs-error); } .dim { color: var(--rcs-muted); }
+      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+      /* Setup */
+      #view-setup { display: grid; grid-template-columns: 380px 380px 1fr; gap: 28px; align-items: start; overflow-y: auto; }
+      .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+      .toggle { display: flex; align-items: center; gap: 14px; font-size: 17px; }
+      .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+      .seg button { flex: 1; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); font: 600 15px var(--rcs-font); cursor: pointer; white-space: nowrap; }
+      .seg button[aria-pressed=true] { border-color: var(--rcs-accent); color: var(--rcs-accent); }
+      .pclist { display: flex; flex-direction: column; gap: 6px; }
+      .pclist button { min-height: 48px; border-radius: 10px; border: 1px solid var(--rcs-border); background: var(--rcs-surface); color: var(--rcs-text); font: 600 15px var(--rcs-font);
+        cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; }
+      .pclist button[aria-pressed=true] { border-color: var(--rcs-accent); }
+      .pclist .h { font: 13px var(--rcs-mono); color: var(--rcs-muted); margin-left: auto; }
+      .fields { display: grid; grid-template-columns: 1fr 140px; gap: 10px; }
+      p.note { white-space: normal; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 id="title">OBS Studio</h1>
+        <div class="pcs" id="pcs"></div>
+        <rcs-status id="status" connection="disconnected"></rcs-status>
+        <button class="warnpill" id="warn" hidden></button>
+        <div class="grow"></div>
+        <span class="viewonly" id="viewonly" hidden>VIEW ONLY</span>
+        <button class="pill" id="streamPill" hidden></button>
+        <button class="pill" id="recPill" hidden></button>
+        <button class="pill" id="studioPill" hidden></button>
+        <button class="act take" id="take" hidden>TAKE</button>
+      </header>
+
+      <div class="empty" id="offline" hidden>
+        <p id="offlineText"></p>
+        <rcs-button id="toSetup" variant="primary">Open Setup</rcs-button>
+      </div>
+
+      <section id="view-scenes">
+        <div class="mons" id="mons"></div>
+        <div class="side">
+          <div class="bar"><span class="cap">SCENES</span><span class="note" id="sceneNote"></span><div class="grow"></div><div class="pager" id="pager"></div></div>
+          <div class="tiles" id="tiles"></div>
+        </div>
+      </section>
+
+      <section id="view-audio" hidden>
+        <div class="bar"><span class="cap">AUDIO</span><span class="note" id="audioNote"></span><div class="grow"></div><div class="pager" id="apager"></div></div>
+        <div class="strips" id="strips"></div>
+      </section>
+
+      <section id="view-status" hidden>
+        <div class="stack">
+          <div class="card" id="streamCard"></div>
+          <div class="card" id="recCard"></div>
+        </div>
+        <div class="card">
+          <div class="row"><span class="cap">STREAM, LAST 4 MINUTES</span><div class="grow"></div>
+            <span class="legend"><span><i style="background: var(--rcs-accent)"></i>bitrate</span><span><i style="background: var(--rcs-error)"></i>dropped</span><span><i style="background: var(--rcs-warn)"></i>lagged</span></span></div>
+          <canvas class="chart" id="chart"></canvas>
+        </div>
+        <div class="card"><span class="cap">PERFORMANCE</span><dl id="perf"></dl></div>
+        <div class="card"><span class="cap">OBS</span><dl id="about"></dl><ul class="warns" id="warns"></ul></div>
+      </section>
+
+      <section id="view-setup" hidden>
+        <div class="col">
+          <span class="cap">OBS COMPUTERS</span>
+          <div class="pclist" id="pclist"></div>
+          <div id="edit" class="col">
+            <div class="fields">
+              <rcs-field id="host" label="Address" kind="ip" placeholder="192.168.1.20"></rcs-field>
+              <rcs-field id="port" label="Port" kind="number"></rcs-field>
+            </div>
+            <div class="row"><rcs-button id="reconnect" size="small">Reconnect</rcs-button><rcs-button id="remove" size="small" variant="danger">Remove</rcs-button></div>
+            <p class="note" id="pwNote"></p>
+          </div>
+          <rcs-button id="add" size="small" variant="primary">Add OBS computer</rcs-button>
+        </div>
+        <div class="col">
+          <label class="toggle"><rcs-toggle id="allow" label="Allow controls"></rcs-toggle>Allow controls</label>
+          <p class="note">Off: the module only reads. On: scenes, Studio Mode, TAKE, mute, stream and recording work from the keys and the screen.</p>
+          <label class="toggle"><rcs-toggle id="arm" label="Arm scene keys"></rcs-toggle>Arm scene keys</label>
+          <p class="note">Without Studio Mode a scene key cuts program. On: press it twice (or confirm on screen). Stream and record always ask twice.</p>
+          <span class="cap">SCENE PICTURES</span>
+          <div class="seg" id="rate"></div>
+          <p class="note">Each picture costs OBS a little work. They are only taken while a Scenes view is open.</p>
+        </div>
+        <div class="col">
+          <span class="cap">MUTE KEY</span>
+          <div class="seg" id="muteSeg"></div>
+          <dl id="info"></dl>
+        </div>
+      </section>
+    </main>
+
+    <rcs-dialog id="confirm">
+      <span id="confirmText"></span>
+      <div slot="buttons">
+        <rcs-button id="no">Cancel</rcs-button>
+        <rcs-button id="yes" variant="danger">OK</rcs-button>
+      </div>
+    </rcs-dialog>
+
+    <script src="common.js"></script>
+    <script type="module">
+      const { el, picture, setPicture, clock, kbps, bytes, disk, pct, meterPos, drawChart } = window.ObsCommon;
+      const $ = (id) => document.getElementById(id);
+      const isTall = () => window.innerHeight >= 700;
+      const RATES = [
+        [0, 'Off'],
+        [0.5, '1 per 2 s'],
+        [1, '1/s'],
+        [2, '2/s']
+      ];
+      let s = null;
+      let page = 0;
+      let apage = 0;
+      let editing = null;
+      let onYes = null;
+      let lastPgm = null;
+
+      function ask(text, label, variant, fn) {
+        $('confirmText').textContent = text;
+        $('yes').textContent = label;
+        $('yes').setAttribute('variant', variant);
+        onYes = fn;
+        $('confirm').show();
+      }
+      $('no').onclick = () => $('confirm').close();
+      $('yes').onclick = () => {
+        $('confirm').close();
+        onYes?.();
+      };
+
+      const cur = () => s?.computers.find((c) => c.id === s.current) ?? null;
+
+      function setPic(box, computer, scene) {
+        const url = picture(computer, scene);
+        box.style.backgroundImage = url ? `url("${url}")` : '';
+        let ph = box.querySelector('.ph');
+        if (!url) {
+          if (!ph) box.append((ph = el('span', { class: 'ph' })));
+          ph.textContent = scene || '—';
+        } else ph?.remove();
+        box.dataset.scene = scene || '';
+      }
+
+      function drawHeader(c) {
+        const many = s.computers.length > 1;
+        $('pcs').hidden = !many;
+        $('pcs').replaceChildren(
+          ...(many
+            ? s.computers.map((x) => {
+                const b = el('button', { 'aria-pressed': String(x.id === s.current) });
+                b.append(el('span', { class: `dot ${x.ready ? 'up' : 'down'}` }), document.createTextNode(x.label || x.host || 'OBS'));
+                b.onclick = () => rcs.send({ type: 'show', id: x.id });
+                return b;
+              })
+            : [])
+        );
+        $('title').textContent = !many && c?.label ? c.label : 'OBS Studio';
+        $('status').setAttribute('connection', c?.connection ?? 'disconnected');
+        $('status').textContent = c ? c.statusText : '';
+        const w = c?.warnings ?? [];
+        $('warn').hidden = !w.length;
+        $('warn').textContent = w.length ? `⚠ ${w[0]}${w.length > 1 ? ` +${w.length - 1}` : ''}` : '';
+        const live = !!c?.ready;
+        const controls = s.config.allowControls;
+        $('viewonly').hidden = !live || controls;
+        for (const id of ['streamPill', 'recPill', 'studioPill']) $(id).hidden = !live;
+        $('take').hidden = !live || !c.studio;
+        if (!live) return;
+        const st = c.stream;
+        const sp = $('streamPill');
+        sp.className = `pill ${st.reconnecting ? 'warn' : st.active ? 'live' : ''}`;
+        sp.replaceChildren(document.createTextNode(st.reconnecting ? 'RECONNECTING' : st.active ? 'LIVE' : 'STREAM'), el('span', { class: 't' }, st.active ? `${clock(st.timecode)} · ${c.history?.kbps.length ? kbps(c.history.kbps.at(-1)) : '…'}` : 'off air'));
+        const rc = c.record;
+        const rp = $('recPill');
+        rp.className = `pill ${rc.active && rc.paused ? 'warn' : rc.active ? 'live' : ''}`;
+        rp.replaceChildren(document.createTextNode(rc.active ? (rc.paused ? 'PAUSED' : 'REC') : 'RECORD'), el('span', { class: 't' }, rc.active ? clock(rc.timecode) : 'stopped'));
+        const sd = $('studioPill');
+        sd.className = `pill ${c.studio ? 'on' : ''}`;
+        sd.replaceChildren(document.createTextNode('STUDIO'), el('span', { class: 't' }, c.studio ? 'on' : 'off'));
+        sd.disabled = !controls;
+        $('take').disabled = !controls || c.busy;
+      }
+
+      // ---- scenes ----
+      function fitScenes(c) {
+        const tall = isTall();
+        const v = $('view-scenes');
+        v.classList.toggle('tall', tall);
+        const H = v.clientHeight;
+        const W = v.clientWidth;
+        const mons = c.studio ? 2 : 1;
+        // The monitors: as tall as the bar allows on 440, about 40% of the height on a tall screen.
+        // On the bar they take at most about 40% of the width, so a page holds 8 to 10 scenes.
+        const monH = tall ? Math.min(Math.round(H * 0.42), Math.round(((W - 14) / 2 / 16) * 9)) : Math.min(H - 24, Math.round(((W * (mons > 1 ? 0.45 : 0.33)) / mons / 16) * 9));
+        const monW = Math.round((monH / 9) * 16);
+        const side = tall ? W : W - mons * monW - (mons - 1) * 14 - 18;
+        const gridH = (tall ? H - monH - 24 - 18 : H) - 36;
+        // The fewest rows (the largest tiles) that show every scene, else as many rows as fit.
+        const gap = 10;
+        const maxRows = Math.max(1, Math.floor((gridH + gap) / ((tall ? 150 : 140) + gap)));
+        let best = null;
+        for (let rows = 1; rows <= maxRows; rows++) {
+          const tileH = (gridH - gap * (rows - 1)) / rows;
+          let tileW = ((tileH - 34) / 9) * 16;
+          let cols = Math.max(1, Math.floor((side + gap) / (tileW + gap)));
+          if (tileW > side) (tileW = side), (cols = 1);
+          best = { monW, cols, rows, tileW, per: cols * rows };
+          if (best.per >= c.scenes.length) break;
+        }
+        return best;
+      }
+
+      function drawScenes(c) {
+        const f = fitScenes(c);
+        const mons = [];
+        const mk = (cls, label, scene) => {
+          const m = el('div', { class: `mon ${cls}` });
+          const k = el('div', { class: 'k' }, label);
+          k.append(el('span', { class: 'nm' }, scene || '—'));
+          const pic = el('div', { class: 'pic', style: `width: ${f.monW}px` });
+          setPic(pic, c.id, scene);
+          m.append(k, pic);
+          return m;
+        };
+        if (c.studio) mons.push(mk('pvw', 'PREVIEW', c.preview));
+        mons.push(mk('pgm', 'PROGRAM', c.program));
+        $('mons').replaceChildren(...mons);
+
+        const list = c.scenes;
+        const pages = Math.max(1, Math.ceil(list.length / f.per));
+        if (c.program !== lastPgm) {
+          // Follow program to its page when it changes.
+          const i = list.indexOf(c.studio ? c.preview : c.program);
+          if (i >= 0) page = Math.floor(i / f.per);
+          lastPgm = c.program;
+        }
+        page = Math.min(page, pages - 1);
+        const controls = s.config.allowControls;
+        $('sceneNote').textContent = !controls ? 'Controls are off: turn on Allow controls in Setup.' : c.studio ? 'Tap a scene for preview, then TAKE.' : s.config.armSceneKeys ? 'Tap a scene to cut program to it (asks first).' : 'Tap a scene to cut program to it.';
+        const grid = $('tiles');
+        grid.style.gridTemplateColumns = `repeat(${f.cols}, ${Math.floor(f.tileW)}px)`;
+        const armed = s.armed?.computer === c.id && s.armed.action === 'program' ? s.armed.what : null;
+        grid.replaceChildren(
+          ...list.slice(page * f.per, (page + 1) * f.per).map((name) => {
+            const pgm = name === c.program;
+            const pvw = c.studio && name === c.preview;
+            const isArmed = armed === `Cut program to ${name}`;
+            const b = el('button', { class: `tile ${isArmed ? 'armed' : pgm ? 'pgm' : pvw ? 'pvw' : ''}` });
+            const pic = el('div', { class: 'pic' });
+            setPic(pic, c.id, name);
+            const lb = el('div', { class: 'lb' });
+            lb.append(el('span', { class: 't' }, name), el('span', { class: 'tag' }, isArmed ? 'ARMED' : pgm && pvw ? 'PGM · PVW' : pgm ? 'PGM' : pvw ? 'PVW' : ''));
+            b.append(pic, lb);
+            b.onclick = () => tapScene(c, name);
+            return b;
+          })
+        );
+        const box = $('pager');
+        box.replaceChildren();
+        if (pages > 1) {
+          const prev = el('button', { 'aria-label': 'Previous page' }, '◀');
+          const next = el('button', { 'aria-label': 'Next page' }, '▶');
+          prev.disabled = page === 0;
+          next.disabled = page >= pages - 1;
+          prev.onclick = () => ((page -= 1), drawScenes(c));
+          next.onclick = () => ((page += 1), drawScenes(c));
+          box.append(prev, el('span', {}, `${page * f.per + 1}–${Math.min(list.length, (page + 1) * f.per)} of ${list.length}`), next);
+        }
+      }
+
+      function tapScene(c, name) {
+        if (c.studio) return rcs.send({ type: 'scene', computer: c.id, scene: name, to: 'preview' });
+        if (name === c.program) return;
+        if (s.config.armSceneKeys && s.config.allowControls) return ask(`Cut program to ${name}? It goes live at once.`, 'CUT TO PROGRAM', 'danger', () => rcs.send({ type: 'scene', computer: c.id, scene: name, to: 'program' }));
+        rcs.send({ type: 'scene', computer: c.id, scene: name, to: 'program' });
+      }
+
+      // ---- audio ----
+      const meterEls = new Map();
+      function drawAudio(c) {
+        const per = Math.max(1, Math.floor(($('view-audio').clientWidth + 10) / 142));
+        const pages = Math.max(1, Math.ceil(c.inputs.length / per));
+        apage = Math.min(apage, pages - 1);
+        $('audioNote').textContent = c.inputs.length ? `${c.inputs.length} audio input${c.inputs.length > 1 ? 's' : ''}. The key marked MUTE KEY is on the Stream Deck.` : 'OBS has no audio inputs.';
+        meterEls.clear();
+        $('strips').replaceChildren(
+          ...c.inputs.slice(apage * per, (apage + 1) * per).map((i) => {
+            const st = el('div', { class: `strip ${i.muted ? 'muted' : ''}` });
+            const meter = el('div', { class: 'meter' });
+            const chans = [el('div', { class: 'ch' }), el('div', { class: 'ch' })];
+            for (const ch of chans) ch.append(el('i'));
+            meter.append(...chans);
+            meterEls.set(i.name, chans);
+            const m = el('button', { class: `mute ${i.muted ? 'on' : ''}` }, i.muted ? 'MUTED' : 'MUTE');
+            m.disabled = !s.config.allowControls;
+            m.onclick = () => rcs.send({ type: 'mute', computer: c.id, input: i.name, muted: !i.muted });
+            st.append(el('div', { class: 'nm' }, i.name), el('div', { class: 'key' }, i.name === c.mute ? 'MUTE KEY' : ''), meter, el('div', { class: 'db' }, i.volumeDb <= -100 ? '-inf dB' : `${i.volumeDb.toFixed(1)} dB`), m);
+            return st;
+          })
+        );
+        const box = $('apager');
+        box.replaceChildren();
+        if (pages > 1) {
+          const prev = el('button', {}, '◀');
+          const next = el('button', {}, '▶');
+          prev.disabled = apage === 0;
+          next.disabled = apage >= pages - 1;
+          prev.onclick = () => ((apage -= 1), drawAudio(c));
+          next.onclick = () => ((apage += 1), drawAudio(c));
+          box.append(prev, el('span', {}, `${apage + 1} / ${pages}`), next);
+        }
+      }
+      function showMeters(m) {
+        if (m.computer !== s?.current || s.view !== 'audio') return;
+        for (const [name, chans] of meterEls) {
+          const lv = m.levels[name] ?? [];
+          chans.forEach((ch, n) => {
+            const bar = ch.firstChild;
+            bar.style.setProperty('--full', `${ch.clientHeight}px`);
+            bar.style.height = `${meterPos(lv[n] ?? lv[0] ?? -60) * 100}%`;
+          });
+        }
+      }
+
+      // ---- status ----
+      function drawStatus(c) {
+        const st = c.stream;
+        const h = c.history;
+        const controls = s.config.allowControls;
+        const sc = $('streamCard');
+        const big = el('div', { class: `big ${st.active ? 'live' : ''}` }, st.reconnecting ? 'RECONNECTING' : st.active ? 'LIVE' : 'Off air');
+        if (st.active) big.append(el('span', { class: 't' }, clock(st.timecode)));
+        const dl = el('dl');
+        const row = (k, v, cls) => dl.append(el('dt', {}, k), el('dd', cls ? { class: cls } : {}, v));
+        row('Bitrate', st.active ? kbps(h?.kbps.at(-1) ?? 0) : '—');
+        row('Dropped', st.active ? `${st.skipped} (${pct(st.skipped, st.total)})` : '—', st.skipped ? 'bad' : '');
+        row('Sent', st.active ? bytes(st.bytes) : '—');
+        const sb = el('rcs-button', { size: 'small', variant: st.active ? 'danger' : 'primary', disabled: !controls }, st.active ? 'Stop stream' : 'Start stream');
+        sb.onclick = () => ask(st.active ? 'Stop the stream? Viewers lose the picture.' : 'Start streaming now?', st.active ? 'STOP STREAM' : 'GO LIVE', 'danger', () => rcs.send({ type: 'stream', computer: c.id, on: !st.active }));
+        sc.replaceChildren(el('span', { class: 'cap' }, 'STREAM'), big, dl, sb);
+
+        const rc = c.record;
+        const rcd = $('recCard');
+        const rbig = el('div', { class: `big ${rc.active && !rc.paused ? 'live' : ''}` }, rc.active ? (rc.paused ? 'Paused' : 'REC') : 'Not recording');
+        if (rc.active) rbig.append(el('span', { class: 't' }, clock(rc.timecode)));
+        const rdl = el('dl');
+        rdl.append(el('dt', {}, 'Size'), el('dd', {}, rc.active ? bytes(rc.bytes) : '—'));
+        const rb = el('rcs-button', { size: 'small', variant: rc.active ? 'danger' : 'primary', disabled: !controls }, rc.active ? 'Stop recording' : 'Start recording');
+        rb.onclick = () => ask(rc.active ? 'Stop recording?' : 'Start recording now?', rc.active ? 'STOP REC' : 'RECORD', 'danger', () => rcs.send({ type: 'record', computer: c.id, on: !rc.active }));
+        rcd.replaceChildren(el('span', { class: 'cap' }, 'RECORDING'), rbig, rdl, rb);
+
+        drawChart($('chart'), h);
+
+        const p = c.stats;
+        const perf = $('perf');
+        perf.replaceChildren();
+        const prow = (k, v, cls) => perf.append(el('dt', {}, k), el('dd', cls ? { class: cls } : {}, v));
+        if (p) {
+          prow('CPU', `${p.cpu.toFixed(1)}%`, p.cpu > 85 ? 'bad' : '');
+          prow('Memory', `${p.memoryMb} MB`);
+          prow('Disk free', disk(p.diskMb), p.diskMb < 10000 ? 'bad' : '');
+          prow('FPS', `${p.fps}${c.video?.fps ? ` of ${c.video.fps}` : ''}`, c.video?.fps && p.fps < c.video.fps - 1 ? 'bad' : '');
+          prow('Render', `${p.frameTimeMs} ms a frame`);
+          prow('Lagged', `${p.renderSkipped} (${pct(p.renderSkipped, p.renderTotal)})`, p.renderSkipped ? 'bad' : '');
+          prow('Encoder skipped', `${p.encoderSkipped} (${pct(p.encoderSkipped, p.encoderTotal)})`, p.encoderSkipped ? 'bad' : '');
+        }
+        const ab = $('about');
+        ab.replaceChildren();
+        const arow = (k, v) => ab.append(el('dt', {}, k), el('dd', {}, v));
+        arow('Virtual camera', c.virtualCam === null ? 'not set up' : c.virtualCam ? 'on' : 'off');
+        arow('Replay buffer', c.replayBuffer === null ? 'not set up' : c.replayBuffer ? 'on' : 'off');
+        arow('Transition', c.transition ? `${c.transition.name || '—'} ${c.transition.durationMs ? `${c.transition.durationMs} ms` : ''}` : '—');
+        arow('Video', c.video?.width ? `${c.video.width}×${c.video.height} @ ${c.video.fps}` : '—');
+        arow('OBS', c.obsVersion || '—');
+        $('warns').replaceChildren(...c.warnings.map((w) => el('li', {}, w)));
+      }
+
+      // ---- setup ----
+      function drawSetup(c) {
+        const list = s.computers;
+        if (!list.some((x) => x.id === editing)) editing = s.current || list[0]?.id || null;
+        $('pclist').replaceChildren(
+          ...list.map((x) => {
+            const b = el('button', { 'aria-pressed': String(x.id === editing) });
+            b.append(el('span', { class: `dot ${x.ready ? 'up' : x.host ? 'down' : ''}` }), document.createTextNode(x.label || x.host || 'New OBS'), el('span', { class: 'h' }, x.host ? `${x.host}:${x.port}` : 'no address'));
+            b.onclick = () => {
+              editing = x.id;
+              drawSetup(c);
+            };
+            return b;
+          })
+        );
+        if (!list.length) $('pclist').append(el('p', { class: 'note' }, 'No OBS computer yet. Add one, then type its address on the keys.'));
+        const e = list.find((x) => x.id === editing);
+        $('edit').hidden = !e;
+        if (e) {
+          if (document.activeElement !== $('host')) $('host').value = e.host;
+          if (document.activeElement !== $('port')) $('port').value = String(e.port);
+          $('pwNote').textContent = e.authProblem
+            ? `${e.statusText}. Set the WebSocket password on the web view's Setup page.`
+            : e.passwordSet
+              ? 'A WebSocket password is saved for this computer.'
+              : 'No password saved. If OBS asks for one, set it on the web view’s Setup page.';
+        }
+        $('add').hidden = list.length >= s.maxComputers;
+        $('allow').checked = s.config.allowControls;
+        $('arm').checked = s.config.armSceneKeys;
+        $('rate').replaceChildren(
+          ...RATES.map(([v, label]) => {
+            const b = el('button', { 'aria-pressed': String(s.config.pictureRate === v) }, label);
+            b.onclick = () => rcs.send({ type: 'config', config: { pictureRate: v } });
+            return b;
+          })
+        );
+        const ec = list.find((x) => x.id === editing);
+        const ms = $('muteSeg');
+        ms.replaceChildren();
+        if (ec?.ready) {
+          for (const i of ec.inputs) {
+            const b = el('button', { 'aria-pressed': String(i.name === ec.mute) }, i.name);
+            b.onclick = () => rcs.send({ type: 'edit-computer', computer: { id: ec.id, muteInput: i.name } });
+            ms.append(b);
+          }
+          if (!ec.inputs.length) ms.append(el('p', { class: 'note' }, 'This OBS has no audio inputs.'));
+        } else ms.append(el('p', { class: 'note' }, 'Connect to OBS to pick the input on the mute key.'));
+        const info = $('info');
+        info.replaceChildren();
+        if (ec?.ready) {
+          const r = (k, v) => info.append(el('dt', {}, k), el('dd', {}, v));
+          r('OBS', ec.obsVersion);
+          r('Computer', ec.platform || '—');
+          r('Scenes', String(ec.scenes.length));
+          r('Video', ec.video?.width ? `${ec.video.width}×${ec.video.height} @ ${ec.video.fps}` : '—');
+        }
+      }
+
+      function draw() {
+        if (!s) return;
+        const c = cur();
+        drawHeader(c);
+        const view = s.view;
+        const live = !!c?.ready;
+        const showOffline = !live && view !== 'setup';
+        $('offline').hidden = !showOffline;
+        $('offlineText').textContent = !s.computers.length ? 'No OBS computer set up yet. Add one in Setup: in OBS, Tools › WebSocket Server Settings shows the port and password.' : c?.statusText || 'Connecting…';
+        for (const v of ['scenes', 'audio', 'status', 'setup']) $('view-' + v).hidden = showOffline || v !== view;
+        if (showOffline) return;
+        if (view === 'scenes') drawScenes(c);
+        if (view === 'audio') drawAudio(c);
+        if (view === 'status') drawStatus(c);
+        if (view === 'setup') drawSetup(c);
+      }
+
+      function onPicture(m) {
+        setPicture(m);
+        if (!s || m.computer !== s.current || s.view !== 'scenes') return;
+        for (const box of document.querySelectorAll('#view-scenes .pic')) if (box.dataset.scene === m.scene) setPic(box, m.computer, m.scene);
+      }
+
+      $('take').onclick = () => rcs.send({ type: 'take', computer: s.current });
+      $('studioPill').onclick = () => {
+        const c = cur();
+        if (c) rcs.send({ type: 'studio', computer: c.id, on: !c.studio });
+      };
+      $('streamPill').onclick = () => rcs.send({ type: 'view', view: 'status' });
+      $('recPill').onclick = () => rcs.send({ type: 'view', view: 'status' });
+      $('warn').onclick = () => rcs.send({ type: 'view', view: 'status' });
+      $('toSetup').onclick = () => rcs.send({ type: 'view', view: 'setup' });
+      $('add').onclick = () => rcs.send({ type: 'add-computer', computer: {} });
+      $('reconnect').onclick = () => editing && rcs.send({ type: 'reconnect', id: editing });
+      $('remove').onclick = () => {
+        const e = s.computers.find((x) => x.id === editing);
+        if (e) ask(`Remove ${e.label || e.host || 'this OBS computer'} from this module? OBS itself is not changed.`, 'Remove', 'danger', () => rcs.send({ type: 'remove-computer', id: e.id }));
+      };
+      $('host').addEventListener('change', (e) => editing && rcs.send({ type: 'edit-computer', computer: { id: editing, host: e.detail } }));
+      $('port').addEventListener('change', (e) => editing && rcs.send({ type: 'edit-computer', computer: { id: editing, port: Number(e.detail) } }));
+      $('allow').addEventListener('change', (e) => rcs.send({ type: 'config', config: { allowControls: e.detail } }));
+      $('arm').addEventListener('change', (e) => rcs.send({ type: 'config', config: { armSceneKeys: e.detail } }));
+      window.addEventListener('resize', () => draw());
+
+      await rcs.ready();
+      rcs.on('resize', () => draw());
+      rcs.on('message', (m) => {
+        if (m?.type === 'snapshot') {
+          const add = s && s.computers.length < m.computers.length;
+          s = m;
+          if (add) editing = m.computers.at(-1).id;
+          draw();
+        } else if (m?.type === 'picture') onPicture(m);
+        else if (m?.type === 'meters') showMeters(m);
+      });
+      rcs.send({ type: 'hello' });
+    </script>
+  </body>
+</html>

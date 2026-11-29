@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.rcs-sim/
+.rcs-sdk/
+*.tsbuildinfo
+release/
+rcs-signing.key
